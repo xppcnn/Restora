@@ -26,6 +26,7 @@ import iconPath from '../../resources/icon.png?asset'
 import { RestoraApplication } from './application/restora-application'
 import { defaultAppSettings } from './application/default-settings'
 import { rebuildPresentationProjection } from './application/presentation-projector'
+import { classifyActivityState } from './activity/activity-state-classifier'
 import { LocalDiagnostics } from './diagnostics/local-diagnostics'
 import { RestoraDatabase } from './persistence/restora-database'
 import { backupBeforeMigration } from './persistence/migration-backup'
@@ -182,11 +183,12 @@ async function start(): Promise<void> {
       if (snapshot.phase === 'paused') return
       const idleSeconds = powerMonitor.getSystemIdleTime()
       const observedAtMs = Date.now()
-      const state = locked
-        ? 'locked'
-        : idleSeconds >= snapshot.settings.restPolicy.idleThresholdSeconds
-          ? 'idle'
-          : 'interactive_active'
+      const state = classifyActivityState({
+        phase: snapshot.phase,
+        locked,
+        idleSeconds,
+        idleThresholdSeconds: snapshot.settings.restPolicy.idleThresholdSeconds
+      })
       application.observe(state, {
         source: locked ? 'system_session' : 'system_idle',
         confidence: 'high',

@@ -3,6 +3,10 @@ import { app, BrowserWindow, screen, shell, type Display } from 'electron'
 import { join } from 'path'
 
 import { ipcChannels } from '../../preload/channels'
+import {
+  getBreakWindowFullscreenOptions,
+  isBreakWindowCoveringDisplay
+} from './break-window-policy'
 
 type WindowManagerOptions = {
   rendererUrl?: string
@@ -99,15 +103,37 @@ export class WindowManager {
   }
 
   async waitForBreakWindowsReady(timeoutMs = 10_000): Promise<void> {
-    await this.#waitUntil(
-      () =>
-        this.#breakWindows.size === screen.getAllDisplays().length &&
-        [...this.#breakWindows.values()].every((window) =>
-          this.#readyRendererIds.has(window.webContents.id)
-        ),
-      timeoutMs,
-      'BREAK_WINDOWS_NOT_READY'
-    )
+    const displays = new Map(screen.getAllDisplays().map((display) => [display.id, display]))
+
+    try {
+      await this.#waitUntil(
+        () =>
+          this.#breakWindows.size === displays.size &&
+          [...this.#breakWindows].every(([displayId, window]) => {
+            const display = displays.get(displayId)
+            return (
+              Boolean(display) &&
+              this.#readyRendererIds.has(window.webContents.id) &&
+              isBreakWindowCoveringDisplay(window, display!.bounds, process.platform)
+            )
+          }),
+        timeoutMs,
+        'BREAK_WINDOWS_NOT_READY'
+      )
+    } catch (error) {
+      const state = [...this.#breakWindows].map(([displayId, window]) => ({
+        bounds: window.getBounds(),
+        contentBounds: window.getContentBounds(),
+        displayId,
+        fullscreen: window.isFullScreen(),
+        rendererReady: this.#readyRendererIds.has(window.webContents.id),
+        simpleFullscreen: window.isSimpleFullScreen(),
+        targetBounds: displays.get(displayId)?.bounds,
+        visible: window.isVisible()
+      }))
+      console.error(`[restora:break-window] COVERAGE_FAILED ${JSON.stringify(state)}`)
+      throw error
+    }
   }
 
   markRendererReady(senderId: number): void {
@@ -180,16 +206,16 @@ export class WindowManager {
 
     const window = new BrowserWindow({
       ...display.bounds,
+      ...getBreakWindowFullscreenOptions(process.platform),
       frame: false,
       show: false,
       resizable: false,
       movable: false,
       minimizable: false,
       maximizable: false,
-      fullscreenable: false,
       skipTaskbar: true,
       alwaysOnTop: true,
-      backgroundColor: '#f3f6ee',
+      backgroundColor: '#f7f8f5',
       webPreferences: {
         preload: join(__dirname, '../preload/break.js'),
         contextIsolation: true,
@@ -199,6 +225,11 @@ export class WindowManager {
     })
     window.setAlwaysOnTop(true, 'screen-saver')
     window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+    if (process.platform === 'darwin') {
+      window.setSimpleFullScreen(true)
+    } else {
+      window.setFullScreen(true)
+    }
     window.on('ready-to-show', () => window.show())
     const breakSenderId = window.webContents.id
     window.on('closed', () => this.#readyRendererIds.delete(breakSenderId))

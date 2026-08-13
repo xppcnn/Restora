@@ -14,7 +14,9 @@ Creating a separate break session per display would introduce duplicated countdo
 
 Whenever the domain enters `BREAKING`, whether after normal mode's grace period or immediately in strict mode, Main creates a BreakWindow group containing one frameless BrowserWindow for every display returned by Electron's screen API.
 
-Each window is sized to its display's full bounds. Restora does not use macOS native full-screen Spaces, kiosk mode, global input interception, or one oversized cross-display window. The menu bar, Dock, application switching, shutdown, and system shortcuts remain available.
+Each window is sized to its display's full bounds and enters real full-screen mode. On macOS, Restora uses simple full-screen so each display can be covered without creating native full-screen Spaces. On other platforms it uses the standard full-screen mode. Restora does not use kiosk mode, global input interception, or one oversized cross-display window. Application switching, shutdown, system shortcuts, and the explicit skip flow remain available.
+
+The macOS bundle disables display safe-area compatibility mode after auditing the break renderer for edge-to-edge display, preventing a reserved strip above the full-screen content on Macs with a camera housing.
 
 Every BreakWindow loads the same restricted renderer and preload entry points and subscribes to the same main-owned break snapshot. There is one countdown and one break session regardless of display count.
 
@@ -31,3 +33,5 @@ Multi-display presentation cannot create duplicate rest records or independently
 The application creates multiple renderer processes during breaks, increasing short-lived memory use and requiring explicit listener and window cleanup.
 
 Manual acceptance must cover mixed scaling, nonrectangular display arrangements, display attach and detach, full-screen applications, and escape-path availability on every display.
+
+Packaged smoke verification requires every break window to be visible, in the platform's selected full-screen mode, and equal to its target display bounds.

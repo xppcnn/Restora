@@ -28,6 +28,9 @@ module.exports = {
     minimumSystemVersion: '13.0',
     hardenedRuntime: true,
     entitlementsInherit: 'build/entitlements.mac.plist',
+    extendInfo: {
+      NSPrefersDisplaySafeAreaCompatibilityMode: false
+    },
     notarize: false
   },
   dmg: {
