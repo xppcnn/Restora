@@ -248,6 +248,15 @@ export class RestoraApplication {
     return changed
   }
 
+  interruptBreak(): boolean {
+    const changed = this.#machine.interruptBreak()
+    if (changed) {
+      this.#flushDomainEvents()
+      this.#publish()
+    }
+    return changed
+  }
+
   skipBreak(): boolean {
     const changed = this.#machine.skipBreak()
     if (changed) {

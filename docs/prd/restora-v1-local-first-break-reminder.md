@@ -44,8 +44,8 @@ The normal control workspace uses a sidebar with Today, Rest Records, and Settin
 17. As a desk worker, I want a full-screen break window when it is time to rest, so that I have a clear break experience.
 18. As a desk worker, I want the break window to show a countdown, so that I know when the break will finish.
 19. As a desk worker, I want the break window to suggest simple rest guidance, so that I know what to do during the break.
-20. As a desk worker, I want breaks to complete when the computer remains below the activity threshold for the break duration, so that I do not need to prove I rested.
-21. As a desk worker, I want breaks to be marked interrupted if I continue using the computer, so that the summary reflects what really happened.
+20. As a desk worker, I want a break to complete when its countdown reaches zero, so that the recorded result matches the visible experience.
+21. As a desk worker, I want incidental computer activity not to invalidate a finished countdown, so that coarse activity estimates do not unfairly reject my rest.
 22. As a desk worker, I want to skip a break intentionally, so that I can handle exceptional moments.
 23. As a desk worker, I want skipped breaks to be recorded, so that I can see whether I am ignoring rest too often.
 24. As a desk worker, I want natural breaks to be counted separately from guided breaks, so that my health summary feels fair.
@@ -106,16 +106,14 @@ The normal control workspace uses a sidebar with Today, Rest Records, and Settin
 - Settings reports the operating system's actual notification authorization state and can open the relevant system settings. Restora does not repeatedly request authorization after denial.
 - Strict mode may show a full-screen, always-on-top break window, but it is a strong reminder rather than system lockdown.
 - Strict mode must preserve an escape path such as confirmed skip or deliberate long-press exit.
-- V1 guided break completion is determined by configured break duration and low computer activity.
-- Continued interactive computer use during a guided break records a break interruption.
-- An interrupted break preserves its window-attempt duration and increments an interrupted-break count, but contributes neither guided-rest duration nor completed-break count.
-- Guided-break countdowns have a fixed deadline and are never restarted or extended by computer input. At the deadline, low activity produces completion and qualifying activity produces interruption; either outcome starts the next work cycle.
-- Guided breaks ignore input evidence during their first 5 seconds, then sample system idle time once per second. Samples with idle time at or below 2 seconds accumulate activity evidence; 10 accumulated seconds classify the break as interrupted.
-- Break-activity samples are runtime-only and are not persisted individually. V1 keeps these thresholds fixed rather than exposing user settings.
+- V1 guided break completion is determined by the configured countdown reaching its fixed deadline.
+- Interactive computer use during a guided break does not reset, extend, or invalidate the countdown.
+- Activity-presence observations remain available for future local analysis but do not determine the V1 break outcome.
+- An interrupted break is reserved for an active break terminated before its deadline by explicit application shutdown. It preserves attempt duration but contributes neither guided-rest duration nor completed-break count.
 - An observed lock or suspend during a guided break counts as low-activity rest. If the fixed deadline passes while locked or suspended, Restora completes the break and begins the next cycle without showing BreakWindow again after unlock or resume.
 - Early deliberate exit records a skipped break.
 - BreakWindow does not expose application pause. Its early-exit action records a skipped break with no rest credit, closes the synchronized window group, and starts the next work cycle immediately.
-- The tray's Immediate Break action starts a full user-initiated guided break immediately, using the current RestPolicy's break duration and the same multi-display, countdown, activity-evidence, and outcome rules as a prompted guided break.
+- The tray's Immediate Break action starts a full user-initiated guided break immediately, using the current RestPolicy's break duration and the same multi-display, countdown, and outcome rules as a prompted guided break.
 - A completed user-initiated guided break contributes its configured duration to guided-rest time and increments completed guided-break count, while retaining its `user_initiated` source in detailed history.
 - Interrupted or skipped user-initiated guided breaks are retained in rest history with their `user_initiated` source.
 - Today Summary's interrupted and skipped counts include prompted guided breaks only. User-initiated interruptions and skips remain available in rest history but do not affect reminder-effectiveness aggregates.
@@ -155,6 +153,7 @@ The normal control workspace uses a sidebar with Today, Rest Records, and Settin
 - UI components remain in the desktop renderer until a second application creates demonstrated reuse; V1 does not create a speculative shared UI package.
 - Break-window animation uses CSS and respects reduced-motion preferences; V1 does not require a separate animation framework.
 - The singleton ControlWindow and on-demand BreakWindow role use separate renderer and preload entry points managed only by the main process.
+- On macOS, ControlWindow supports maximize and restore but does not enter a native full-screen Space, keeping its standard restore control available and avoiding conflicts with BreakWindow presentation.
 - Entering `BREAKING` creates one synchronized BreakWindow per connected display so the guided break covers every display. All windows represent one main-owned break session rather than independent timers.
 - Break windows are frameless windows sized to each display's bounds; they do not use macOS native full-screen Spaces or kiosk mode. Display additions and removals are reconciled while the break is active.
 - Break actions carry the active break-session ID and are idempotent. An action accepted from any display updates the one break session and closes or refreshes the entire BreakWindow group.
@@ -261,10 +260,9 @@ The highest-value test scenarios are:
 - Grace period expiration requests the break window.
 - Strict mode can request the break window immediately.
 - Strict mode always exposes and records an escape path.
-- Guided break completion records `break_completed` after low activity for the break duration.
-- Continued activity during a break records `break_interrupted`.
-- Break activity does not reset or extend the countdown; `break_completed` and `break_interrupted` both close the synchronized BreakWindow group and atomically start the next work cycle.
-- The break-activity evaluator ignores the first 5 seconds and requires 10 accumulated active samples after that buffer, preventing a launch click or isolated pointer movement from interrupting the break.
+- Guided break completion records `break_completed` when the configured countdown reaches zero, regardless of observed computer activity.
+- Break activity does not reset, extend, or invalidate the countdown.
+- Explicit application shutdown before the deadline records `break_interrupted`, while historical interrupted records remain readable.
 - Guided-break lifecycle reconciliation covers lock and suspend through the fixed deadline, including completion processed after unlock or resume without duplicate window presentation.
 - Early deliberate exit records `break_skipped`.
 - A skipped break atomically starts a new work cycle using the latest current RestPolicy; it does not preserve the threshold-reached cycle or add guided-rest duration.

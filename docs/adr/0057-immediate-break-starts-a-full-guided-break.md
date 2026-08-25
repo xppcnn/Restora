@@ -12,7 +12,7 @@ The tray includes an Immediate Break command. It could start an abbreviated time
 
 Selecting Immediate Break while Restora is working starts a full user-initiated guided break immediately.
 
-The break snapshots the latest current RestPolicy's break duration and creates the synchronized BreakWindow group on all connected displays. It uses the fixed deadline, activity-evidence evaluator, lock and suspend behavior, and completed, interrupted, or skipped outcomes defined for prompted guided breaks.
+The break snapshots the latest current RestPolicy's break duration and creates the synchronized BreakWindow group on all connected displays. It uses the fixed deadline, lock and suspend behavior, and completed, interrupted, or skipped outcomes defined for prompted guided breaks. ADR 0059 defines that reaching the deadline is completion regardless of observed computer activity.
 
 The start event preserves `user_initiated` as its source so projections can distinguish it from a threshold-prompted guided break.
 

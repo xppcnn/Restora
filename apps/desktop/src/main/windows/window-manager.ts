@@ -7,6 +7,7 @@ import {
   getBreakWindowFullscreenOptions,
   isBreakWindowCoveringDisplay
 } from './break-window-policy'
+import { getControlWindowSizingOptions } from './control-window-policy'
 
 type WindowManagerOptions = {
   rendererUrl?: string
@@ -38,6 +39,7 @@ export class WindowManager {
       height: 760,
       minWidth: 900,
       minHeight: 620,
+      ...getControlWindowSizingOptions(process.platform),
       show: false,
       title: 'Restora',
       titleBarStyle: 'hiddenInset',

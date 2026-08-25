@@ -70,6 +70,7 @@ export type RestoraMachine = {
   elapse(input: ElapseInput): ElapseResult
   exportState(): RestoraPersistedState
   getSnapshot(): RestoraSnapshot
+  interruptBreak(): boolean
   pause(): boolean
   resume(): boolean
   skipBreak(): boolean
@@ -104,7 +105,6 @@ export const createRestoraMachine = (
   let breakRemainingMs: number | undefined
   let breakSource: BreakSource | undefined
   let activeBreakDurationMs: number | undefined
-  let breakActivityEvidenceMs = 0
   let naturalBreakCandidateMs = 0
   let naturalBreakSatisfied = false
   let phaseBeforePause: Exclude<RestoraPhase, 'paused'> =
@@ -117,7 +117,6 @@ export const createRestoraMachine = (
     breakSource = source
     activeBreakDurationMs = breakPolicy.breakDurationSeconds * 1_000
     breakRemainingMs = activeBreakDurationMs
-    breakActivityEvidenceMs = 0
     naturalBreakCandidateMs = 0
     naturalBreakSatisfied = false
     pendingEvents.push({ type: 'guided_break_started', source })
@@ -132,7 +131,6 @@ export const createRestoraMachine = (
     breakRemainingMs = undefined
     breakSource = undefined
     activeBreakDurationMs = undefined
-    breakActivityEvidenceMs = 0
     pendingEvents.push({ type: 'work_cycle_started' })
   }
 
@@ -163,32 +161,17 @@ export const createRestoraMachine = (
           activeBreakDurationMs !== undefined
         ) {
           const breakDurationMs = activeBreakDurationMs
-          const elapsedBefore = breakDurationMs - breakRemainingMs
           const consumedMs = Math.min(remainingMs, breakRemainingMs)
-          const evidenceStartsAt = Math.max(elapsedBefore, 5_000)
-          const evidenceDurationMs = Math.max(0, elapsedBefore + consumedMs - evidenceStartsAt)
-
-          if (activity === 'interactive_active' || activity === 'passive_inferred') {
-            breakActivityEvidenceMs += evidenceDurationMs
-          }
 
           breakRemainingMs -= consumedMs
           remainingMs -= consumedMs
           if (breakRemainingMs === 0) {
             const completedSource = breakSource
-            pendingEvents.push(
-              breakActivityEvidenceMs >= 10_000
-                ? {
-                    type: 'guided_break_interrupted',
-                    source: completedSource,
-                    attemptDurationMs: breakDurationMs
-                  }
-                : {
-                    type: 'guided_break_completed',
-                    source: completedSource,
-                    durationMs: breakDurationMs
-                  }
-            )
+            pendingEvents.push({
+              type: 'guided_break_completed',
+              source: completedSource,
+              durationMs: breakDurationMs
+            })
             startNextCycle()
             return { activeWorkMs }
           }
@@ -289,6 +272,25 @@ export const createRestoraMachine = (
       }
 
       startBreak(source)
+      return true
+    },
+
+    interruptBreak() {
+      if (
+        phase !== 'breaking' ||
+        breakRemainingMs === undefined ||
+        breakSource === undefined ||
+        activeBreakDurationMs === undefined
+      ) {
+        return false
+      }
+
+      pendingEvents.push({
+        type: 'guided_break_interrupted',
+        source: breakSource,
+        attemptDurationMs: activeBreakDurationMs - breakRemainingMs
+      })
+      startNextCycle()
       return true
     },
 

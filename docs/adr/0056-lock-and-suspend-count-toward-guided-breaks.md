@@ -12,7 +12,7 @@ During system sleep the Electron process cannot run its normal callbacks, so dea
 
 ## Decision
 
-An authoritative lock or suspend observation during an active guided break counts as low-activity guided-break time. It adds no activity evidence and does not pause or extend the fixed break requirement.
+An authoritative lock or suspend observation during an active guided break counts toward the guided-break time. It does not pause or extend the fixed break requirement.
 
 Before suspend, Main persists the active break snapshot and lifecycle boundary. On resume, it reconciles the observed suspend interval with the saved break start, configured duration, and fixed wall-clock target used for lifecycle recovery. Runtime durations while the process is executing continue to use the monotonic clock defined by ADR 0029.
 

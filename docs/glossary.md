@@ -146,15 +146,15 @@ How often the user follows Restora's prompted breaks. This is calculated only fr
 
 ## Break completed
 
-A guided break outcome where the configured break duration elapses with sufficiently low computer activity.
+A guided break outcome where the configured countdown reaches its deadline. Computer activity does not invalidate completion.
 
 ## Break interrupted
 
-A guided break outcome where meaningful computer activity occurs during the fixed countdown. It preserves attempt duration for analysis, contributes no guided-rest duration or completed-break count, and immediately advances Restora to the next work cycle.
+A guided break outcome where the active break ends before its deadline because Restora is explicitly terminated. It preserves attempt duration, contributes no guided-rest duration or completed-break count, and immediately advances Restora to the next work cycle. Historical activity-classified interruptions remain readable.
 
 ## Break activity evidence
 
-Runtime-only evidence used to classify a guided break. After a 5-second input buffer, Restora samples system idle time once per second and accumulates samples at or below 2 seconds; 10 accumulated active samples classify the break as interrupted.
+Privacy-preserving activity-presence observations collected during a guided break. V1 may retain them for future local analysis, but they do not determine whether the countdown is completed.
 
 ## Break skipped
 

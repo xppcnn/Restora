@@ -131,7 +131,7 @@ describe('RestoraMachine', () => {
     ])
   })
 
-  it('records an interrupted attempt after ten active seconds without extending the deadline', () => {
+  it('completes the guided break at its deadline despite computer activity', () => {
     const machine = createRestoraMachine({
       ...defaultRestPolicy,
       workDurationSeconds: 60,
@@ -148,9 +148,31 @@ describe('RestoraMachine', () => {
     expect(machine.getSnapshot()).toMatchObject({ phase: 'working', workProgressMs: 0 })
     expect(machine.drainEvents()).toEqual([
       {
+        type: 'guided_break_completed',
+        source: 'prompted',
+        durationMs: 20_000
+      },
+      { type: 'work_cycle_started' }
+    ])
+  })
+
+  it('records an interrupted attempt only when the active break is terminated early', () => {
+    const machine = createRestoraMachine({
+      ...defaultRestPolicy,
+      breakDurationSeconds: 20
+    })
+
+    machine.startGuidedBreak('prompted')
+    machine.drainEvents()
+    machine.elapse({ activity: 'interactive_active', durationMs: 8_000 })
+
+    expect(machine.interruptBreak()).toBe(true)
+    expect(machine.getSnapshot()).toMatchObject({ phase: 'working', workProgressMs: 0 })
+    expect(machine.drainEvents()).toEqual([
+      {
         type: 'guided_break_interrupted',
         source: 'prompted',
-        attemptDurationMs: 20_000
+        attemptDurationMs: 8_000
       },
       { type: 'work_cycle_started' }
     ])

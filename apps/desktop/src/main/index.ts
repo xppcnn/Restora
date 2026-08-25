@@ -212,7 +212,7 @@ async function start(): Promise<void> {
       quitting = true
       if (activityTimer) clearInterval(activityTimer)
       if (checkpointTimer) clearInterval(checkpointTimer)
-      if (application.getSnapshot().phase === 'breaking') application.skipBreak()
+      if (application.getSnapshot().phase === 'breaking') application.interruptBreak()
       application.stopObserving()
       persistRuntime()
       diagnostics?.info('APP_STOPPED')
@@ -222,6 +222,16 @@ async function start(): Promise<void> {
 
     if (smokeMode) {
       await windowManager.waitForControlReady()
+      const controlWindow = windowManager.createControlWindow(false)
+      await new Promise<void>((resolve) => {
+        if (controlWindow.isMaximized()) {
+          resolve()
+          return
+        }
+        controlWindow.once('maximize', resolve)
+        controlWindow.maximize()
+      })
+      controlWindow.show()
       if (!application.startBreak('user_initiated')) throw new Error('SMOKE_BREAK_START_FAILED')
       await windowManager.waitForBreakWindowsReady()
       console.info('RESTORA_SMOKE_OK')
