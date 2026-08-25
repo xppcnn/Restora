@@ -222,18 +222,46 @@ async function start(): Promise<void> {
 
     if (smokeMode) {
       await windowManager.waitForControlReady()
+      console.info('RESTORA_SMOKE_STEP CONTROL_READY')
       const controlWindow = windowManager.createControlWindow(false)
-      await new Promise<void>((resolve) => {
-        if (controlWindow.isMaximized()) {
-          resolve()
-          return
-        }
-        controlWindow.once('maximize', resolve)
-        controlWindow.maximize()
-      })
       controlWindow.show()
+      app.focus({ steal: true })
+      controlWindow.focus()
+      const fullscreenStartedAt = Date.now()
+      let lastFullscreenRequestAt = 0
+      while (!controlWindow.isFullScreen()) {
+        const now = Date.now()
+        if (now - fullscreenStartedAt >= 10_000) {
+          throw new Error('SMOKE_CONTROL_FULLSCREEN_TIMEOUT')
+        }
+        if (now - lastFullscreenRequestAt >= 1_000) {
+          controlWindow.setFullScreen(true)
+          lastFullscreenRequestAt = now
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+      console.info('RESTORA_SMOKE_STEP CONTROL_FULLSCREEN')
       if (!application.startBreak('user_initiated')) throw new Error('SMOKE_BREAK_START_FAILED')
       await windowManager.waitForBreakWindowsReady()
+      console.info('RESTORA_SMOKE_STEP BREAK_WINDOWS_READY')
+      if (controlWindow.isVisible()) throw new Error('SMOKE_CONTROL_NOT_HIDDEN_DURING_BREAK')
+      if (!application.skipBreak()) throw new Error('SMOKE_BREAK_SKIP_FAILED')
+      if (!controlWindow.isVisible() || !controlWindow.isFullScreen()) {
+        throw new Error('SMOKE_CONTROL_FULLSCREEN_NOT_RESTORED')
+      }
+      console.info('RESTORA_SMOKE_STEP CONTROL_FULLSCREEN_RESTORED')
+      const leftFullScreen = new Promise<void>((resolve) =>
+        controlWindow.once('leave-full-screen', resolve)
+      )
+      const hidden = new Promise<void>((resolve) => controlWindow.once('hide', resolve))
+      controlWindow.close()
+      await Promise.all([leftFullScreen, hidden])
+      console.info('RESTORA_SMOKE_STEP CONTROL_HIDDEN_AFTER_FULLSCREEN_EXIT')
+      if (controlWindow.isVisible() || controlWindow.isFullScreen()) {
+        throw new Error(
+          `SMOKE_CONTROL_FULLSCREEN_CLOSE_FAILED visible=${String(controlWindow.isVisible())} fullscreen=${String(controlWindow.isFullScreen())}`
+        )
+      }
       console.info('RESTORA_SMOKE_OK')
       requestQuit()
     }

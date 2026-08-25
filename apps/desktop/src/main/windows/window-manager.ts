@@ -7,7 +7,13 @@ import {
   getBreakWindowFullscreenOptions,
   isBreakWindowCoveringDisplay
 } from './break-window-policy'
-import { getControlWindowSizingOptions } from './control-window-policy'
+import {
+  beginControlWindowBreakPresentation,
+  endControlWindowBreakPresentation,
+  getControlWindowSizingOptions,
+  hideControlWindowToTray,
+  isControlWindowHiddenForBreak
+} from './control-window-policy'
 
 type WindowManagerOptions = {
   rendererUrl?: string
@@ -20,6 +26,7 @@ export class WindowManager {
   #controlWindow: BrowserWindow | undefined
   #quitting = false
   #breakActive = false
+  #restoreControlAfterBreak = false
 
   constructor({ rendererUrl }: WindowManagerOptions) {
     this.#rendererUrl = rendererUrl
@@ -39,7 +46,7 @@ export class WindowManager {
       height: 760,
       minWidth: 900,
       minHeight: 620,
-      ...getControlWindowSizingOptions(process.platform),
+      ...getControlWindowSizingOptions(),
       show: false,
       title: 'Restora',
       titleBarStyle: 'hiddenInset',
@@ -77,7 +84,7 @@ export class WindowManager {
     window.on('close', (event) => {
       if (!this.#quitting) {
         event.preventDefault()
-        window.hide()
+        hideControlWindowToTray(window)
       }
     })
     const controlSenderId = window.webContents.id
@@ -110,6 +117,7 @@ export class WindowManager {
     try {
       await this.#waitUntil(
         () =>
+          isControlWindowHiddenForBreak(this.#controlWindow, this.#restoreControlAfterBreak) &&
           this.#breakWindows.size === displays.size &&
           [...this.#breakWindows].every(([displayId, window]) => {
             const display = displays.get(displayId)
@@ -123,16 +131,22 @@ export class WindowManager {
         'BREAK_WINDOWS_NOT_READY'
       )
     } catch (error) {
-      const state = [...this.#breakWindows].map(([displayId, window]) => ({
-        bounds: window.getBounds(),
-        contentBounds: window.getContentBounds(),
-        displayId,
-        fullscreen: window.isFullScreen(),
-        rendererReady: this.#readyRendererIds.has(window.webContents.id),
-        simpleFullscreen: window.isSimpleFullScreen(),
-        targetBounds: displays.get(displayId)?.bounds,
-        visible: window.isVisible()
-      }))
+      const state = {
+        control: {
+          restoreExpected: this.#restoreControlAfterBreak,
+          visible: this.#controlWindow?.isVisible()
+        },
+        displays: [...this.#breakWindows].map(([displayId, window]) => ({
+          bounds: window.getBounds(),
+          contentBounds: window.getContentBounds(),
+          displayId,
+          fullscreen: window.isFullScreen(),
+          rendererReady: this.#readyRendererIds.has(window.webContents.id),
+          simpleFullscreen: window.isSimpleFullScreen(),
+          targetBounds: displays.get(displayId)?.bounds,
+          visible: window.isVisible()
+        }))
+      }
       console.error(`[restora:break-window] COVERAGE_FAILED ${JSON.stringify(state)}`)
       throw error
     }
@@ -145,11 +159,19 @@ export class WindowManager {
   syncSnapshot(snapshot: AppSnapshot): void {
     this.#broadcast(snapshot)
     if (snapshot.phase === 'breaking') {
+      if (!this.#breakActive) {
+        this.#restoreControlAfterBreak = beginControlWindowBreakPresentation(this.#controlWindow)
+      }
       this.#breakActive = true
       this.#reconcileBreakWindows()
     } else {
+      const wasBreakActive = this.#breakActive
       this.#breakActive = false
       this.closeBreakWindows()
+      if (wasBreakActive) {
+        endControlWindowBreakPresentation(this.#controlWindow, this.#restoreControlAfterBreak)
+        this.#restoreControlAfterBreak = false
+      }
     }
   }
 

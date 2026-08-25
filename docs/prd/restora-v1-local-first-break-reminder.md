@@ -153,11 +153,11 @@ The normal control workspace uses a sidebar with Today, Rest Records, and Settin
 - UI components remain in the desktop renderer until a second application creates demonstrated reuse; V1 does not create a speculative shared UI package.
 - Break-window animation uses CSS and respects reduced-motion preferences; V1 does not require a separate animation framework.
 - The singleton ControlWindow and on-demand BreakWindow role use separate renderer and preload entry points managed only by the main process.
-- On macOS, ControlWindow supports maximize and restore but does not enter a native full-screen Space, keeping its standard restore control available and avoiding conflicts with BreakWindow presentation.
+- On macOS, ControlWindow supports native full-screen so top-edge hover reveals the system menu and traffic-light controls. Main temporarily hides a visible ControlWindow during `BREAKING` and restores its prior full-screen state afterward, preventing conflicts with BreakWindow presentation.
 - Entering `BREAKING` creates one synchronized BreakWindow per connected display so the guided break covers every display. All windows represent one main-owned break session rather than independent timers.
 - Break windows are frameless windows sized to each display's bounds; they do not use macOS native full-screen Spaces or kiosk mode. Display additions and removals are reconciled while the break is active.
 - Break actions carry the active break-session ID and are idempotent. An action accepted from any display updates the one break session and closes or refreshes the entire BreakWindow group.
-- Closing ControlWindow hides it to the tray; it does not stop the timer, activity monitor, tray, or reminder services.
+- Closing ControlWindow hides it to the tray; in macOS native full-screen it first waits for the full-screen Space to exit, preventing a black empty Space. Closing does not stop the timer, activity monitor, tray, or reminder services.
 - Restora acquires Electron's single-instance lock before opening SQLite or starting background services; a process that cannot acquire the lock exits without initializing application state.
 - Launching Restora again asks the existing instance to reveal the appropriate window: normally ControlWindow, or the active BreakWindow while a strict guided break is in control.
 - The V1 Today workspace follows a sidebar-and-data-workspace layout and does not display an unsupported fatigue percentage or health score.

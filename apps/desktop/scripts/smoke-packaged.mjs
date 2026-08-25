@@ -17,7 +17,7 @@ try {
     const timeout = setTimeout(() => {
       child.kill('SIGTERM')
       reject(new Error(`PACKAGED_SMOKE_TIMEOUT\n${combined}`))
-    }, 20_000)
+    }, 40_000)
     child.stdout.on('data', (chunk) => {
       combined += chunk.toString()
     })
@@ -36,5 +36,5 @@ try {
   })
   process.stdout.write(String(output))
 } finally {
-  await rm(userData, { recursive: true, force: true })
+  await rm(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 }
