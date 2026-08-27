@@ -102,4 +102,51 @@ describe('RestoraApplication', () => {
       payload: { from: 'interactive_active', to: 'idle', effectiveAtMs: clock.epochMs - 500 }
     })
   })
+
+  it('updates a detected natural break to its actual duration when activity resumes', () => {
+    const clock = new FakeClock()
+    const persisted: Parameters<EventSink['append']>[0][] = []
+    let idSequence = 0
+    const application = new RestoraApplication({
+      clock,
+      eventSink: { append: (event) => persisted.push(event) },
+      idGenerator: () => `00000000-0000-4000-8000-${String(++idSequence).padStart(12, '0')}`,
+      settings: {
+        restPolicy: { ...defaultRestPolicy, breakDurationSeconds: 5 * 60 },
+        theme: 'system',
+        launchAtLogin: false,
+        onboardingCompleted: true
+      }
+    })
+
+    clock.monotonicMs += 30_000
+    clock.epochMs += 30_000
+    application.observe('interactive_active')
+    clock.monotonicMs += 12 * 60_000
+    clock.epochMs += 12 * 60_000
+    application.observe('idle')
+
+    const detected = persisted.find((event) => event.type === 'natural_break_detected')
+    expect(application.getSnapshot().today.naturalRestMs).toBe(5 * 60_000)
+
+    clock.monotonicMs += 1_000
+    clock.epochMs += 1_000
+    application.observe('interactive_active')
+
+    expect(application.getSnapshot().today.naturalRestMs).toBe(12 * 60_000)
+    expect(application.getSnapshot().recentRestRecords).toHaveLength(1)
+    expect(application.getSnapshot().recentRestRecords[0]).toMatchObject({
+      id: detected?.eventId,
+      restDurationMs: 12 * 60_000,
+      attemptDurationMs: 12 * 60_000
+    })
+    expect(
+      persisted.find((event) => event.type === 'natural_break_duration_finalized')
+    ).toMatchObject({
+      payload: {
+        naturalBreakId: detected?.eventId,
+        durationMs: 12 * 60_000
+      }
+    })
+  })
 })

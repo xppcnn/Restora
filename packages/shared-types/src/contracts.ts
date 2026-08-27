@@ -213,6 +213,18 @@ export const persistedBehaviorEventSchema = z.discriminatedUnion('type', [
   z
     .object({
       ...eventEnvelope,
+      type: z.literal('natural_break_duration_finalized'),
+      payload: z
+        .object({
+          naturalBreakId: z.string().uuid(),
+          durationMs: z.number().nonnegative()
+        })
+        .strict()
+    })
+    .strict(),
+  z
+    .object({
+      ...eventEnvelope,
       type: z.literal('activity_state_changed'),
       payload: z
         .object({

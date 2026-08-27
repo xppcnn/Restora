@@ -253,6 +253,30 @@ describe('RestoraMachine', () => {
     ])
   })
 
+  it('finalizes a natural break with its actual duration when activity resumes', () => {
+    const machine = createRestoraMachine({
+      ...defaultRestPolicy,
+      workDurationSeconds: 60,
+      breakDurationSeconds: 5 * 60,
+      timingMode: 'smart'
+    })
+
+    machine.elapse({ activity: 'interactive_active', durationMs: 30_000 })
+    machine.drainEvents()
+    machine.elapse({ activity: 'idle', durationMs: 12 * 60_000 })
+
+    expect(machine.drainEvents()).toEqual([
+      { type: 'natural_break_detected', durationMs: 5 * 60_000 }
+    ])
+
+    machine.elapse({ activity: 'interactive_active', durationMs: 1_000 })
+
+    expect(machine.drainEvents()).toEqual([
+      { type: 'natural_break_duration_finalized', durationMs: 12 * 60_000 },
+      { type: 'work_cycle_started' }
+    ])
+  })
+
   it('counts unlocked idle time in Timer Mode but accepts a long lock as natural rest', () => {
     const machine = createRestoraMachine({
       ...defaultRestPolicy,

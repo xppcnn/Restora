@@ -160,6 +160,27 @@ export const rebuildPresentationProjection = (
         restDurationMs: event.payload.durationMs,
         attemptDurationMs: event.payload.durationMs
       })
+    } else if (event.type === 'natural_break_duration_finalized') {
+      const recordIndex = recentRestRecords.findIndex(
+        (record) => record.id === event.payload.naturalBreakId && record.outcome === 'natural'
+      )
+      const record = recentRestRecords[recordIndex]
+      if (record) {
+        const durationMs = Math.max(record.restDurationMs, event.payload.durationMs)
+        const additionalDurationMs = durationMs - record.restDurationMs
+        today.naturalRestMs += addInterval(
+          'natural',
+          event.occurredAtMs - additionalDurationMs,
+          event.occurredAtMs
+        )
+        recentRestRecords[recordIndex] = {
+          ...record,
+          startedAtMs: Math.max(0, event.occurredAtMs - durationMs),
+          endedAtMs: event.occurredAtMs,
+          restDurationMs: durationMs,
+          attemptDurationMs: durationMs
+        }
+      }
     } else if (event.type === 'pause_started') {
       pausedAtMs = event.occurredAtMs
     } else if (event.type === 'pause_ended' && pausedAtMs !== undefined) {

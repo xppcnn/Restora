@@ -81,6 +81,7 @@ export class RestoraApplication {
   #recentRestRecords: RestRecord[] = []
   #systemStatus: SystemStatus
   #activeBreak: { id: string; source: BreakSource; startedAtMs: number } | undefined
+  #activeNaturalBreak: { id: string; recordedDurationMs: number } | undefined
   #pausedAtMs: number | undefined
 
   constructor({
@@ -290,6 +291,7 @@ export class RestoraApplication {
     this.#recentRestRecords = []
     this.#activityState = 'unknown'
     this.#activitySegment = undefined
+    this.#activeNaturalBreak = undefined
     this.#publish()
   }
 
@@ -350,6 +352,19 @@ export class RestoraApplication {
     this.#ensureCurrentDay(occurredAtMs)
     for (const event of this.#machine.drainEvents()) {
       const eventId = this.#idGenerator()
+      if (event.type === 'natural_break_duration_finalized') {
+        const naturalBreakId = this.#activeNaturalBreak?.id
+        this.#applySummaryEvent(event, occurredAtMs, eventId)
+        if (naturalBreakId) {
+          this.#appendEvent(
+            event.type,
+            { naturalBreakId, durationMs: event.durationMs },
+            occurredAtMs,
+            eventId
+          )
+        }
+        continue
+      }
       this.#applySummaryEvent(event, occurredAtMs, eventId)
       const { type, ...payload } = event
       this.#appendEvent(type, payload, occurredAtMs, eventId)
@@ -405,6 +420,7 @@ export class RestoraApplication {
     }
 
     if (event.type === 'natural_break_detected') {
+      this.#activeNaturalBreak = { id: eventId, recordedDurationMs: event.durationMs }
       this.#today.naturalRestMs += this.#recordBucket('natural', event.durationMs, occurredAtMs)
       const record: RestRecord = {
         id: eventId,
@@ -416,6 +432,27 @@ export class RestoraApplication {
         attemptDurationMs: event.durationMs
       }
       this.#recentRestRecords = [record, ...this.#recentRestRecords].slice(0, 50)
+      return
+    }
+
+    if (event.type === 'natural_break_duration_finalized') {
+      const activeNaturalBreak = this.#activeNaturalBreak
+      if (!activeNaturalBreak) return
+      const durationMs = Math.max(activeNaturalBreak.recordedDurationMs, event.durationMs)
+      const additionalDurationMs = durationMs - activeNaturalBreak.recordedDurationMs
+      this.#today.naturalRestMs += this.#recordBucket('natural', additionalDurationMs, occurredAtMs)
+      this.#recentRestRecords = this.#recentRestRecords.map((record) =>
+        record.id === activeNaturalBreak.id
+          ? {
+              ...record,
+              startedAtMs: Math.max(0, occurredAtMs - durationMs),
+              endedAtMs: occurredAtMs,
+              restDurationMs: durationMs,
+              attemptDurationMs: durationMs
+            }
+          : record
+      )
+      this.#activeNaturalBreak = undefined
       return
     }
 

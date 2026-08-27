@@ -97,6 +97,8 @@ The normal control workspace uses a sidebar with Today, Rest Records, and Settin
 - `IDLE` pauses active-work accumulation without resetting the current work cycle.
 - Smart Mode enters `IDLE` after `idleThresholdSeconds`; only an additional full `breakDurationSeconds` of idle time infers a natural break and resets the cycle.
 - The idle-threshold buffer is not counted as rest, preventing overlap between active-work and natural-break duration.
+- The configured break duration is the minimum qualification threshold for natural rest, not its fixed recorded duration. After qualification resets the work cycle, Restora finalizes the record with the full idle-state duration when qualifying activity resumes.
+- If Restora stops before observing that resume boundary, the natural-break record retains its minimum confirmed duration and is not extended across unknown downtime.
 - Break reminders are based on active work time in Smart Mode, not wall-clock time.
 - Normal mode uses a fixed 90-second grace period before showing the interruptive break window. Reaching the work threshold immediately updates the tray and attempts a notification; if the user does not start the break, the synchronized BreakWindow group opens when the grace period expires.
 - Strict mode enters the guided-break window without a grace period. V1 does not expose grace-period configuration in Settings.
@@ -252,6 +254,7 @@ The highest-value test scenarios are:
 - Idle pauses active work time without clearing the work cycle.
 - Returning from short idle resumes the previous active-work total.
 - Long idle produces a natural break and updates derived rest statistics.
+- A natural break that continues beyond the minimum threshold is finalized with its actual idle-state duration when activity resumes, while remaining one history record.
 - Idle shorter than `idleThresholdSeconds + breakDurationSeconds` pauses work when applicable but does not reset the cycle or create natural-rest duration.
 - Lock and sleep periods do not backfill active work time.
 - Short application restarts preserve accumulated progress without counting downtime, while long unknown gaps reset the cycle without increasing rest statistics.

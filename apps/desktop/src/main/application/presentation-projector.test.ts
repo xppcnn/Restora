@@ -74,6 +74,36 @@ describe('rebuildPresentationProjection', () => {
     ])
   })
 
+  it('rebuilds one natural-break record with the finalized actual duration', () => {
+    const startedAt = new Date(2026, 7, 13, 12, 0, 0, 0).getTime()
+    const detectedAt = startedAt + 5 * 60_000
+    const endedAt = startedAt + 12 * 60_000
+    const naturalBreakId = id('1')
+    const projection = rebuildPresentationProjection(
+      [
+        event(1, 'natural_break_detected', detectedAt, { durationMs: 5 * 60_000 }),
+        event(2, 'natural_break_duration_finalized', endedAt, {
+          naturalBreakId,
+          durationMs: 12 * 60_000
+        })
+      ],
+      '2026-08-13'
+    )
+
+    expect(projection.today.naturalRestMs).toBe(12 * 60_000)
+    expect(projection.recentRestRecords).toEqual([
+      {
+        id: naturalBreakId,
+        startedAtMs: startedAt,
+        endedAtMs: endedAt,
+        outcome: 'natural',
+        source: null,
+        restDurationMs: 12 * 60_000,
+        attemptDurationMs: 12 * 60_000
+      }
+    ])
+  })
+
   it('rejects malformed or unknown event payloads without partially projecting them', () => {
     const midday = new Date(2026, 7, 13, 12, 0, 0, 0).getTime()
     const projection = rebuildPresentationProjection(

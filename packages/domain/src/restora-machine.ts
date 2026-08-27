@@ -55,6 +55,7 @@ export type RestoraDomainEvent =
   | { type: 'guided_break_interrupted'; source: BreakSource; attemptDurationMs: number }
   | { type: 'guided_break_skipped'; source: BreakSource; attemptDurationMs: number }
   | { type: 'natural_break_detected'; durationMs: number }
+  | { type: 'natural_break_duration_finalized'; durationMs: number }
 
 type ElapseInput = {
   activity: ActivityState
@@ -201,6 +202,12 @@ export const createRestoraMachine = (
           return { activeWorkMs }
         }
 
+        if (naturalBreakSatisfied) {
+          pendingEvents.push({
+            type: 'natural_break_duration_finalized',
+            durationMs: naturalBreakCandidateMs
+          })
+        }
         naturalBreakCandidateMs = 0
         naturalBreakSatisfied = false
         phase = 'working'
