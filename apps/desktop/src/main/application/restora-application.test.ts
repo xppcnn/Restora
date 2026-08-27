@@ -103,6 +103,36 @@ describe('RestoraApplication', () => {
     })
   })
 
+  it('persists activity segment timestamps as integer epoch milliseconds', () => {
+    const clock = new FakeClock()
+    const persisted: Parameters<EventSink['append']>[0][] = []
+    const application = new RestoraApplication({
+      clock,
+      eventSink: { append: (event) => persisted.push(event) },
+      idGenerator: () => 'c501b024-2c6a-44ff-a8fa-f3b69dfdf9dd',
+      settings: {
+        restPolicy: defaultRestPolicy,
+        theme: 'system',
+        launchAtLogin: false,
+        onboardingCompleted: true
+      }
+    })
+
+    clock.monotonicMs += 1_000.25
+    clock.epochMs += 1_000
+    application.observe('interactive_active')
+    application.stopObserving()
+
+    const segment = persisted.find((event) => event.type === 'activity_segment_recorded')
+    expect(segment?.payload).toMatchObject({
+      startedAtMs: expect.any(Number),
+      endedAtMs: expect.any(Number)
+    })
+    const payload = segment?.payload as { startedAtMs: number; endedAtMs: number }
+    expect(Number.isInteger(payload.startedAtMs)).toBe(true)
+    expect(Number.isInteger(payload.endedAtMs)).toBe(true)
+  })
+
   it('updates a detected natural break to its actual duration when activity resumes', () => {
     const clock = new FakeClock()
     const persisted: Parameters<EventSink['append']>[0][] = []

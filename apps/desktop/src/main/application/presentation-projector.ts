@@ -30,6 +30,28 @@ export const createEmptyTodaySummary = (): TodaySummary => ({
 
 const confidenceValue = { high: 1, medium: 0.75, low: 0.5 } as const
 
+const parsePersistedEvent = (
+  rawEvent: PersistedBehaviorEvent
+): ReturnType<typeof persistedBehaviorEventSchema.safeParse> => {
+  const parsed = persistedBehaviorEventSchema.safeParse(rawEvent)
+  if (parsed.success || rawEvent.type !== 'activity_segment_recorded') return parsed
+  if (!rawEvent.payload || typeof rawEvent.payload !== 'object') return parsed
+
+  const payload = rawEvent.payload as Record<string, unknown>
+  if (typeof payload.startedAtMs !== 'number' || typeof payload.endedAtMs !== 'number') {
+    return parsed
+  }
+
+  return persistedBehaviorEventSchema.safeParse({
+    ...rawEvent,
+    payload: {
+      ...payload,
+      startedAtMs: Math.round(payload.startedAtMs),
+      endedAtMs: Math.round(payload.endedAtMs)
+    }
+  })
+}
+
 export const rebuildPresentationProjection = (
   rawEvents: PersistedBehaviorEvent[],
   localDate: string
@@ -117,7 +139,7 @@ export const rebuildPresentationProjection = (
 
   const events = [...rawEvents].sort((left, right) => left.sequence - right.sequence)
   for (const rawEvent of events) {
-    const parsed = persistedBehaviorEventSchema.safeParse(rawEvent)
+    const parsed = parsePersistedEvent(rawEvent)
     if (!parsed.success) continue
     const event = parsed.data
     if (event.type === 'activity_segment_recorded') {

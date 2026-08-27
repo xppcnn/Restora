@@ -399,7 +399,7 @@ export class RestoraApplication {
         state: segment.state,
         source: segment.source,
         confidence: segment.confidence,
-        startedAtMs: Math.max(0, safeEndMs - segment.durationMs),
+        startedAtMs: Math.max(0, Math.round(safeEndMs - segment.durationMs)),
         endedAtMs: safeEndMs,
         durationMs: segment.durationMs,
         activeWorkMs: segment.activeWorkMs

@@ -44,6 +44,31 @@ describe('rebuildPresentationProjection', () => {
     })
   })
 
+  it('rebuilds legacy activity segments with fractional persisted timestamps', () => {
+    const startedAt = new Date(2026, 7, 13, 12, 0, 0, 0).getTime()
+    const durationMs = 60_000.25
+    const projection = rebuildPresentationProjection(
+      [
+        event(1, 'activity_segment_recorded', startedAt + Math.ceil(durationMs), {
+          state: 'interactive_active',
+          source: 'system_idle',
+          confidence: 'high',
+          startedAtMs: startedAt + 0.25,
+          endedAtMs: startedAt + Math.ceil(durationMs),
+          durationMs,
+          activeWorkMs: durationMs
+        })
+      ],
+      '2026-08-13'
+    )
+
+    expect(projection.today.activeWorkMs).toBeCloseTo(Math.ceil(durationMs))
+    expect(projection.today.activityBuckets[48]).toMatchObject({
+      interactiveRatio: Math.ceil(durationMs) / (15 * 60_000),
+      confidence: 1
+    })
+  })
+
   it('uses sequence order and keeps prompted outcomes distinct when wall time moves backward', () => {
     const startedAt = new Date(2026, 7, 13, 12, 0, 0, 0).getTime()
     const completedAt = startedAt - 60_000
